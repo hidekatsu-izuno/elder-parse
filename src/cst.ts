@@ -173,7 +173,6 @@ export class CstNode extends Array<CstAttrs | CstNode | string> {
 			if (
 				current[0] === "node" ||
 				current[0] === "token" ||
-				current[0] === "chunk" ||
 				current[0] === "trivia"
 			) {
 				if (current.length < 2) {
@@ -195,7 +194,6 @@ export class CstNode extends Array<CstAttrs | CstNode | string> {
 			if (
 				current[0] === "node" ||
 				current[0] === "token" ||
-				current[0] === "chunk" ||
 				current[0] === "trivia"
 			) {
 				if (typeof attrs?.type !== "string") {
@@ -342,8 +340,6 @@ export class CstNode extends Array<CstAttrs | CstNode | string> {
 			if (elem instanceof CstNode) {
 				if (elem[0] === "trivia") {
 					// no handle
-				} else if (elem[0] === "chunk") {
-					out += elem[1].text ?? "";
 				} else {
 					for (let i = 2; i < elem.length; i++) {
 						print(elem[i] as CstNode | string);
@@ -363,8 +359,6 @@ export class CstNode extends Array<CstAttrs | CstNode | string> {
 			if (elem instanceof CstNode) {
 				if (elem[0] === "trivia") {
 					// no handle
-				} else if (elem[0] === "chunk") {
-					array.push((elem[1].text ?? "").toString());
 				} else {
 					for (let i = 2; i < elem.length; i++) {
 						collect(elem[i] as CstNode | string);

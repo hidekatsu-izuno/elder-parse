@@ -142,7 +142,7 @@ suite("test cst", () => {
 	});
 
 	test("test text", () => {
-		let cst = CstNode.parseJSON([
+		const cst = CstNode.parseJSON([
 			"node",
 			{ type: "a" },
 			[
@@ -157,31 +157,10 @@ suite("test cst", () => {
 		assert.deepEqual(cst.text(), "xxxyyy");
 		assert.deepEqual(cst.selectOne("token")?.text(), "xxx");
 		assert.deepEqual(cst.selectOne("trivia")?.text(), "");
-
-		cst = CstNode.parseJSON([
-			"node",
-			{ type: "a" },
-			[
-				"chunk",
-				{ type: "b", text: "xxx" },
-				["trivia", { type: "s" }, "["],
-				[
-					"token",
-					{ type: "c" },
-					["trivia", { type: "s" }, "<"],
-					"y",
-					["trivia", { type: "e" }, ">"],
-				],
-				["token", { type: "c" }, "y"],
-				["trivia", { type: "e" }, "]"],
-			],
-			["token", { type: "b" }, "yyy"],
-		]);
-		assert.deepEqual(cst.text(), "xxxyyy");
 	});
 
 	test("test textAll", () => {
-		let cst = CstNode.parseJSON([
+		const cst = CstNode.parseJSON([
 			"node",
 			{ type: "a" },
 			[
@@ -190,27 +169,6 @@ suite("test cst", () => {
 				["trivia", { type: "s" }, " "],
 				"xxx",
 				["trivia", { type: "e" }, " "],
-			],
-			["token", { type: "b" }, "yyy"],
-		]);
-		assert.deepEqual(cst.textAll(), ["xxx", "yyy"]);
-
-		cst = CstNode.parseJSON([
-			"node",
-			{ type: "a" },
-			[
-				"chunk",
-				{ type: "b", text: "xxx" },
-				["trivia", { type: "s" }, "["],
-				[
-					"token",
-					{ type: "c" },
-					["trivia", { type: "s" }, "<"],
-					"y",
-					["trivia", { type: "e" }, ">"],
-				],
-				["token", { type: "c" }, "y"],
-				["trivia", { type: "e" }, "]"],
 			],
 			["token", { type: "b" }, "yyy"],
 		]);
@@ -229,7 +187,7 @@ suite("test cst", () => {
 	});
 
 	test("test toPlainString", () => {
-		let cst = CstNode.parseJSON([
+		const cst = CstNode.parseJSON([
 			"node",
 			{ type: "a" },
 			[
@@ -242,26 +200,5 @@ suite("test cst", () => {
 			["token", { type: "b" }, "yyy"],
 		]);
 		assert.deepEqual(cst.toPlainString(), "[xxx]yyy");
-
-		cst = CstNode.parseJSON([
-			"node",
-			{ type: "a" },
-			[
-				"chunk",
-				{ type: "b", text: "xxx" },
-				["trivia", { type: "s" }, "["],
-				[
-					"token",
-					{ type: "c" },
-					["trivia", { type: "s" }, "<"],
-					"y",
-					["trivia", { type: "e" }, ">"],
-				],
-				["token", { type: "c" }, "y"],
-				["trivia", { type: "e" }, "]"],
-			],
-			["token", { type: "b" }, "yyy"],
-		]);
-		assert.deepEqual(cst.toPlainString(), "[<y>y]yyy");
 	});
 });
