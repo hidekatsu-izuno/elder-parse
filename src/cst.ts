@@ -1,5 +1,10 @@
-import type { Options } from "css-select";
-import { is, selectAll, selectOne } from "css-select";
+import {
+	_compileUnsafe,
+	compile,
+	is,
+	type Options,
+	prepareContext,
+} from "css-select";
 import { escapeXml } from "./utils.ts";
 
 export type CstAttrs = {
@@ -13,35 +18,101 @@ export type CstPrintOptions = {
 };
 
 const KEY_PARENT = Symbol.for("parent");
+const DIRECT_CHILD_TYPE =
+	/^[\t\n\f\r ]*(?::scope[\t\n\f\r ]*)?>[\t\n\f\r ]*\[type[\t\n\f\r ]*=[\t\n\f\r ]*([a-zA-Z][a-zA-Z0-9_-]*)[\t\n\f\r ]*\][\t\n\f\r ]*$/;
 
 class CstNodeAdapter implements NonNullable<
 	Options<CstNode, CstNode>["adapter"]
 > {
-	static OPTIONS: Options<CstNode, CstNode> = {
+	static OPTIONS = {
 		xmlMode: true,
 		adapter: new CstNodeAdapter(),
-		pseudos: {
-			x_has(elem: CstNode, value?: string | null) {
-				return !!(value && selectOne(value, [elem], CstNodeAdapter.OPTIONS));
-			},
-		},
-	};
+	} satisfies Options<CstNode, CstNode>;
 
-	static filterSelector(selector: string) {
-		return selector.replace(/:has\(/g, ":x_has(");
+	// css-select uses a shared predicate for selectors it knows cannot match.
+	static #neverMatches = _compileUnsafe(":not(*)", CstNodeAdapter.OPTIONS);
+
+	static find(
+		root: CstNode,
+		selector: string,
+		matches?: CstNode[],
+	): CstNode | undefined {
+		const directChild = DIRECT_CHILD_TYPE.exec(selector);
+		if (directChild) {
+			return this.#findDirectChildren(root, directChild[1], matches);
+		}
+
+		const context = [root];
+		const test = _compileUnsafe(selector, this.OPTIONS, context);
+		if (test === this.#neverMatches) {
+			return;
+		}
+		const roots = test.shouldTestNextSiblings
+			? prepareContext(context, this.OPTIONS.adapter, true)
+			: context;
+
+		// Resume each parent at its next child after visiting the current branch.
+		const parents: CstNode[] = [];
+		const nextIndexes: number[] = [];
+		for (const start of roots) {
+			let node = start;
+			let index = 2;
+			if (test(node)) {
+				if (!matches) {
+					return node;
+				}
+				matches.push(node);
+			}
+			for (;;) {
+				if (index >= node.length) {
+					const parent = parents.pop();
+					if (!parent) {
+						break;
+					}
+					node = parent;
+					index = nextIndexes.pop()!;
+					continue;
+				}
+
+				const child = node[index++];
+				if (!(child instanceof CstNode)) {
+					continue;
+				}
+				if (test(child)) {
+					if (!matches) {
+						return child;
+					}
+					matches.push(child);
+				}
+				if (child.length > 2) {
+					parents.push(node);
+					nextIndexes.push(index);
+					node = child;
+					index = 2;
+				}
+			}
+		}
+	}
+
+	static #findDirectChildren(root: CstNode, type: string, matches?: CstNode[]) {
+		const { adapter } = this.OPTIONS;
+		for (let i = 2; i < root.length; i++) {
+			const child = root[i];
+			if (
+				child instanceof CstNode &&
+				child.parent === root &&
+				adapter.getAttributeValue(child, "type") === type
+			) {
+				if (!matches) {
+					return child;
+				}
+				matches.push(child);
+			}
+		}
 	}
 
 	isTag(node: CstNode): node is CstNode {
 		return node instanceof CstNode;
-	}
-
-	existsOne(test: (elem: CstNode) => boolean, elems: CstNode[]) {
-		for (const elem of elems) {
-			if (test(elem)) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	hasAttrib(elem: CstNode, name: string): boolean {
@@ -98,50 +169,6 @@ class CstNodeAdapter implements NonNullable<
 
 	removeSubsets(nodes: CstNode[]): CstNode[] {
 		return Array.from(new Set(nodes));
-	}
-
-	findAll(test: (node: CstNode) => boolean, nodes: CstNode[]): CstNode[] {
-		const result: CstNode[] = [];
-		function traverse(current: CstNode) {
-			if (test(current)) {
-				result.push(current);
-			}
-			for (let i = 2; i < current.length; i++) {
-				const child = current[i];
-				if (child instanceof CstNode) {
-					traverse(child);
-				}
-			}
-		}
-		for (const node of nodes) {
-			traverse(node);
-		}
-		return result;
-	}
-
-	findOne(test: (node: CstNode) => boolean, nodes: CstNode[]): CstNode | null {
-		function traverse(current: CstNode): CstNode | null {
-			if (test(current)) {
-				return current;
-			}
-			for (let i = 2; i < current.length; i++) {
-				const child = current[i];
-				if (child instanceof CstNode) {
-					const result = traverse(child);
-					if (result != null) {
-						return result;
-					}
-				}
-			}
-			return null;
-		}
-		for (const node of nodes) {
-			const result = traverse(node);
-			if (result != null) {
-				return result;
-			}
-		}
-		return null;
 	}
 }
 
@@ -299,39 +326,33 @@ export class CstNode extends Array<CstAttrs | CstNode | string> {
 	}
 
 	is(selector: string) {
-		return is(
-			this,
-			CstNodeAdapter.filterSelector(selector),
-			CstNodeAdapter.OPTIONS,
-		);
+		return is(this, selector, CstNodeAdapter.OPTIONS);
 	}
 
 	selectParent(selector: string): CstNode | undefined {
-		let current = this.parent;
-		while (current) {
-			if (current.is(selector)) {
+		let test: ((node: CstNode) => boolean) | undefined;
+		for (let current = this.parent; current; current = current.parent) {
+			let matches: boolean;
+			if (current.is === CstNode.prototype.is) {
+				test ??= compile(selector, CstNodeAdapter.OPTIONS);
+				matches = test(current);
+			} else {
+				matches = current.is(selector);
+			}
+			if (matches) {
 				return current;
 			}
-			current = current.parent;
 		}
 	}
 
 	selectOne(selector: string): CstNode | undefined {
-		return (
-			selectOne<CstNode, CstNode>(
-				CstNodeAdapter.filterSelector(selector),
-				[this],
-				CstNodeAdapter.OPTIONS,
-			) ?? undefined
-		);
+		return CstNodeAdapter.find(this, selector);
 	}
 
 	selectAll(selector: string): CstNode[] {
-		return selectAll<CstNode, CstNode>(
-			CstNodeAdapter.filterSelector(selector),
-			[this],
-			CstNodeAdapter.OPTIONS,
-		);
+		const matches: CstNode[] = [];
+		CstNodeAdapter.find(this, selector, matches);
+		return matches;
 	}
 
 	text() {
@@ -393,13 +414,17 @@ export class CstNode extends Array<CstAttrs | CstNode | string> {
 					return a > b ? 1 : a < b ? -1 : 0;
 				}
 			})) {
+				const value = elem[1][key];
+				if (value === undefined) {
+					continue;
+				}
 				if (first) {
 					out += " ";
 					first = false;
 				} else {
 					out += ", ";
 				}
-				out += `${JSON.stringify(key)}: ${JSON.stringify(elem[1][key])}`;
+				out += `${JSON.stringify(key)}: ${JSON.stringify(value)}`;
 			}
 			if (!first) {
 				out += " ";

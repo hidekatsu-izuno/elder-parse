@@ -73,6 +73,17 @@ suite("test cst", () => {
 		assert.equal(cst.is(":has(> [type=b] > [type=ba])"), true);
 	});
 
+	test("match :has( inside a quoted attribute value", () => {
+		const child = new CstNode("token", { type: "identifier" });
+		const root = new CstNode("node", { type: "root", value: ":has(" }, child);
+		const selector = '[value=":has("]';
+
+		assert.equal(root.is(selector), true);
+		assert.equal(root.selectOne(selector), root);
+		assert.deepEqual(root.selectAll(selector), [root]);
+		assert.equal(child.selectParent(selector), root);
+	});
+
 	test("test selectOne/selectParent/selectAll", () => {
 		const cst = CstNode.parseJSON([
 			"node",
@@ -121,6 +132,72 @@ suite("test cst", () => {
 			(cst.children[2] as CstNode).children[0],
 		]);
 		assert.equal(cst.selectOne("[type=ba]")?.selectParent("[type=a]"), cst);
+	});
+
+	test("select direct children and :has after moving a node", () => {
+		const nested = new CstNode("token", { type: "hit" });
+		const branch = new CstNode("node", { type: "branch" }, nested);
+		const first = new CstNode("node", { type: "hit" });
+		const second = new CstNode("token", { type: "hit" });
+		const root = new CstNode(
+			"node",
+			{ type: "root" },
+			branch,
+			first,
+			" ",
+			second,
+		);
+
+		assert.equal(root.selectOne("[type=hit]"), nested);
+		assert.equal(root.selectOne(":scope > [type = hit]"), first);
+		assert.deepEqual(root.selectAll("> [type=hit]"), [first, second]);
+		assert.deepEqual(root.selectAll("node:has(> [type=hit])"), [root, branch]);
+		assert.deepEqual(root.selectAll("> [type=HIT]"), []);
+		assert.deepEqual(root.selectAll("> [type=HIT i]"), [first, second]);
+
+		branch.append(first);
+		root.remove(second);
+		assert.equal(root.selectOne("> [type=hit]"), undefined);
+		assert.deepEqual(root.selectAll("node:has(> [type=hit])"), [branch]);
+		assert.deepEqual(branch.selectAll("> [type=hit]"), [nested, first]);
+	});
+
+	test("select siblings from a scoped subtree", () => {
+		const anchor = new CstNode("node", { type: "anchor" });
+		const adjacent = new CstNode("node", { type: "adjacent" });
+		const later = new CstNode("token", { type: "later" });
+		const root = new CstNode(
+			"node",
+			{ type: "root" },
+			anchor,
+			" ",
+			adjacent,
+			later,
+		);
+
+		assert.equal(anchor.selectOne(":scope + node"), adjacent);
+		assert.deepEqual(anchor.selectAll("~ token, + node"), [adjacent, later]);
+		assert.deepEqual(anchor.selectAll(":scope, ~ token, + node"), [
+			anchor,
+			adjacent,
+			later,
+		]);
+		assert.deepEqual(root.selectAll(":not(*)"), []);
+		assert.throws(() => root.selectOne("> [type=hit"));
+	});
+
+	test("select from a tree deeper than the JavaScript call stack", () => {
+		const leaf = new CstNode("token", { type: "leaf" });
+		let root = leaf;
+		for (let i = 0; i < 12_000; i++) {
+			root = new CstNode("node", { type: "branch" }, root);
+		}
+
+		assert.equal(root.selectOne("token"), leaf);
+		assert.deepEqual(root.selectAll("token"), [leaf]);
+		assert.equal(leaf.selectParent("node:root"), root);
+		assert.equal(leaf.selectParent("[type=branch]"), leaf.parent);
+		assert.equal(root.selectParent("["), undefined);
 	});
 
 	test("test remove", () => {
@@ -184,6 +261,24 @@ suite("test cst", () => {
 			cst.toJSONString(),
 			'["node", { "type": "a", "alpha": "c", "value": "b" }]',
 		);
+	});
+
+	test("omit undefined attributes when serializing and cloning", () => {
+		const meta = new CstNode("meta", { omitted: undefined });
+		const cst = new CstNode(
+			"node",
+			{ type: "root", omitted: undefined, count: 0, enabled: false, text: "" },
+			meta,
+		);
+		const json = cst.toJSONString();
+		assert.deepEqual(JSON.parse(json), [
+			"node",
+			{ type: "root", count: 0, enabled: false, text: "" },
+			["meta", {}],
+		]);
+		const copy = cst.clone();
+		assert.notEqual(copy, cst);
+		assert.equal(copy.toJSONString(), json);
 	});
 
 	test("test toPlainString", () => {
