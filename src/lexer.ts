@@ -251,7 +251,7 @@ export abstract class Lexer {
 	}
 
 	lex(input: string, source?: string) {
-		const state = {};
+		const state = { options: this.options };
 		this.initState(state);
 		return this.sublex(state, input, new SourceLocation(input, 1, 0, source));
 	}
