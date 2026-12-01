@@ -221,7 +221,7 @@ suite("test lexer and parser", () => {
 		} catch (err) {
 			assert.equal(
 				(err as Error).message,
-				// biome-ignore format: for multiline
+				// prettier-ignore
 				"[5,4] Unexpected token: <EoF>\n" +
 				"4 |*2) / \n" +
 				"5>|4) +\u2BC6",
@@ -246,7 +246,7 @@ suite("test lexer and parser", () => {
 		} catch (err) {
 			assert.equal(
 				(err as Error).message,
-				// biome-ignore format: for multiline
+				// prettier-ignore
 				"source4.calc[6,5] Unexpected token: /\n" +
 				"5 | +3.1\n" +
 				"6>|*2) +\u2BC6/ \n" +

@@ -14,9 +14,9 @@ export type CstPrintOptions = {
 
 const KEY_PARENT = Symbol.for("parent");
 
-class CstNodeAdapter
-	implements NonNullable<Options<CstNode, CstNode>["adapter"]>
-{
+class CstNodeAdapter implements NonNullable<
+	Options<CstNode, CstNode>["adapter"]
+> {
 	static OPTIONS: Options<CstNode, CstNode> = {
 		xmlMode: true,
 		adapter: new CstNodeAdapter(),

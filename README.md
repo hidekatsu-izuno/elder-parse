@@ -167,9 +167,11 @@ const parser = new MyParser({
 
 ## Development
 
+Use a Node.js version supported by Vite+ (`^22.18.0 || ^24.11.0 || >=26.0.0`). The npm scripts use the project-local Vite+ CLI for building, formatting, and linting. `npm test` runs the TypeScript tests with Node.js's built-in test runner.
+
 ```bash
 # Install dependencies
-npm install
+npm ci
 
 # Build the project
 npm run build
@@ -177,8 +179,11 @@ npm run build
 # Run tests
 npm test
 
-# Format code
+# Format code and apply lint fixes
 npm run format
+
+# Check lint rules
+npm run lint
 ```
 
 ## License

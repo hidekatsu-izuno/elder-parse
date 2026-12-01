@@ -3,13 +3,14 @@
 	"version": "0.5.2",
 	"description": "Lexer and parser library of a hand-written style.",
 	"type": "module",
-	"main": "./cjs/index.js",
-	"module": "./mjs/index.js",
-	"types": "./mjs/index.d.ts",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
 	"scripts": {
-		"build": "tsc --build --clean && tsc -p ./tsconfig.mjs.json && tsc -p ./tsconfig.cjs.json",
-		"test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test",
-		"format": "biome check --write",
+		"build": "tsc --noEmit && vp pack",
+		"test": "node --test",
+		"format": "vp fmt && vp lint --fix",
+		"lint": "vp lint",
 		"version:major": "npm run build && commit-and-tag-version --release-as major",
 		"version:major:alpha": "npm run build && commit-and-tag-version --release-as major --prerelease alpha",
 		"version:minor": "npm run build && commit-and-tag-version --release-as minor",
@@ -19,8 +20,7 @@
 		"release:alpha": "git push --follow-tags origin main && npm publish --tag alpha"
 	},
 	"files": [
-		"cjs/",
-		"mjs/",
+		"dist/",
 		"src/",
 		"LICENSE",
 		"package.json",
@@ -43,24 +43,24 @@
 	"exports": {
 		".": {
 			"import": {
-				"types": "./mjs/index.d.ts",
-				"default": "./mjs/index.js"
+				"types": "./dist/index.d.mts",
+				"default": "./dist/index.mjs"
 			},
 			"require": {
-				"types": "./cjs/index.d.ts",
-				"default": "./cjs/index.js"
+				"types": "./dist/index.d.cts",
+				"default": "./dist/index.cjs"
 			},
-			"default": "./cjs/index.js"
+			"default": "./dist/index.cjs"
 		},
 		"./package.json": "./package.json"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.3.0",
-		"@types/node": "^24.9.1",
-		"commit-and-tag-version": "^12.6.0",
-		"typescript": "^5.9.3"
+		"@types/node": "^24.19.4",
+		"commit-and-tag-version": "^12.7.3",
+		"typescript": "^7.0.2",
+		"vite-plus": "1.8.0"
 	},
 	"dependencies": {
-		"css-select": "^6.0.0"
+		"css-select": "^7.0.0"
 	}
 }
